@@ -2,16 +2,14 @@ package net.goldenstack.loot;
 
 import net.goldenstack.loot.util.VanillaInterface;
 import net.kyori.adventure.key.Key;
-import net.minestom.server.MinecraftServer;
 import net.minestom.server.codec.Codec;
 import net.minestom.server.codec.StructCodec;
 import net.minestom.server.instance.block.Block;
 import net.minestom.server.item.ItemStack;
 import net.minestom.server.item.Material;
 import net.minestom.server.registry.DynamicRegistry;
+import net.minestom.server.registry.HolderSet;
 import net.minestom.server.registry.Registries;
-import net.minestom.server.registry.RegistryKey;
-import net.minestom.server.registry.RegistryTag;
 import net.minestom.server.utils.Either;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Range;
@@ -320,16 +318,37 @@ public interface LootEntry {
     }
 
     record Tag(@NotNull List<LootPredicate> predicates, @NotNull List<LootFunction> functions,
-               long weight, long quality, @NotNull RegistryTag<Material> name, boolean expand) implements Choice.Single {
-        public static final @NotNull StructCodec<Tag> CODEC = StructCodec.struct(
-                "conditions", LootPredicate.CODEC.list().optional(List.of()), Tag::predicates,
-                "functions", LootFunction.CODEC.list().optional(List.of()), Tag::functions,
-                "weight", Codec.LONG.optional(1L), Tag::weight,
-                "quality", Codec.LONG.optional(0L), Tag::quality,
-                "name", RegistryTag.codec(Registries::material), Tag::name,
-                "expand", Codec.BOOLEAN, Tag::expand,
-                Tag::new
-        );
+               long weight, long quality, @NotNull HolderSet<Material> name, boolean expand) implements Choice.Single {
+        public static final StructCodec<Tag> CODEC = codec("items").orElseStruct(codec("name"));
+
+        private static StructCodec<Tag> codec(String field) {
+            return StructCodec.struct(
+                    "conditions", LootPredicate.CODEC.list().optional(List.of()), Tag::predicates,
+                    "functions", LootFunction.CODEC.list().optional(List.of()), Tag::functions,
+                    "weight", Codec.LONG.optional(1L), Tag::weight,
+                    "quality", Codec.LONG.optional(0L), Tag::quality,
+                    field, HolderSet.codec(Registries::material), Tag::name,
+                    "expand", Codec.BOOLEAN.optional(false), Tag::expand,
+                    Tag::new
+            );
+        }
+
+        private List<Material> getMaterials() {
+            var registry = Material.staticRegistry();
+            var holders = this.name.resolve(registry);
+
+            if (holders == null) return List.of();
+
+            var materials = new ArrayList<Material>();
+
+            for (var holder : holders) {
+                var material = holder.resolve(registry);
+
+                if (material != null) materials.add(material);
+            }
+
+            return materials;
+        }
 
         @Override
         public @NotNull List<Choice> requestChoices(@NotNull LootContext context) {
@@ -341,10 +360,7 @@ public interface LootEntry {
 
             List<Choice> choices = new ArrayList<>();
 
-            for (RegistryKey<Material> key : name) {
-                Material material = MinecraftServer.process().material().get(key);
-                if (material == null) continue;
-
+            for (var material : this.getMaterials()) {
                 choices.add(new Choice() {
                     @Override
                     public @Range(from = 1L, to = Long.MAX_VALUE) long getWeight(@NotNull LootContext context) {
@@ -366,11 +382,8 @@ public interface LootEntry {
         public @NotNull List<ItemStack> generate(@NotNull LootContext context) {
             List<ItemStack> items = new ArrayList<>();
 
-            for (RegistryKey<Material> key : name) {
-                Material material = MinecraftServer.process().material().get(key);
-                if (material == null) continue;
-
-                items.add(LootFunction.apply(functions, ItemStack.of(material), context));
+            for (var material : this.getMaterials()) {
+                items.add(LootFunction.apply(this.functions, ItemStack.of(material), context));
             }
 
             return items;

@@ -8,7 +8,7 @@ import net.minestom.server.codec.Transcoder;
 import net.minestom.server.coordinate.Pos;
 import net.minestom.server.instance.block.Block;
 import net.minestom.server.registry.RegistryKey;
-import net.minestom.server.registry.RegistryTag;
+import net.minestom.server.registry.HolderSet;
 import org.junit.jupiter.api.Test;
 
 import java.lang.reflect.Proxy;
@@ -53,7 +53,7 @@ class LocationPredicateTest {
                 }
         );
         var fluid = new FluidPredicate(
-                RegistryTag.direct(RegistryKey.of("minecraft:water")),
+                HolderSet.direct(RegistryKey.of("minecraft:water")),
                 null
         );
         var predicate = new LocationPredicate.Properties(null, null, null, null, null, null, null, fluid, true);

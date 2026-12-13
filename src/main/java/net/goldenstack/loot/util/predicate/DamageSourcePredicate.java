@@ -10,7 +10,6 @@ import net.minestom.server.entity.Entity;
 import net.minestom.server.entity.damage.DamageType;
 import net.minestom.server.instance.Instance;
 import net.minestom.server.registry.Registries;
-import net.minestom.server.registry.RegistryTag;
 import net.minestom.server.registry.TagKey;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;

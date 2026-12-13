@@ -6,15 +6,15 @@ import net.minestom.server.coordinate.Point;
 import net.minestom.server.instance.Instance;
 import net.minestom.server.instance.block.predicate.PropertiesPredicate;
 import net.minestom.server.instance.fluid.Fluid;
+import net.minestom.server.registry.HolderSet;
 import net.minestom.server.registry.Registries;
-import net.minestom.server.registry.RegistryTag;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
-public record FluidPredicate(@Nullable RegistryTag<Fluid> fluids,
+public record FluidPredicate(@Nullable HolderSet<Fluid> fluids,
                              @Nullable PropertiesPredicate state) {
     public static final @NotNull StructCodec<FluidPredicate> CODEC = StructCodec.struct(
-            "fluids", RegistryTag.codec(Registries::fluid).optional(), FluidPredicate::fluids,
+            "fluids", HolderSet.codec(Registries::fluid).optional(), FluidPredicate::fluids,
             "state", PropertiesPredicate.CODEC.optional(), FluidPredicate::state,
             FluidPredicate::new
     );

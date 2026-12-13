@@ -2,11 +2,14 @@ package net.goldenstack.loot;
 
 import net.goldenstack.loot.util.VanillaInterface;
 import net.kyori.adventure.key.Key;
+import net.kyori.adventure.nbt.CompoundBinaryTag;
 import net.minestom.server.MinecraftServer;
+import net.minestom.server.codec.Transcoder;
 import net.minestom.server.item.ItemStack;
 import net.minestom.server.item.Material;
 import net.minestom.server.registry.RegistryKey;
-import net.minestom.server.registry.RegistryTag;
+import net.minestom.server.registry.HolderSet;
+import net.minestom.server.registry.RegistryTranscoder;
 import org.junit.jupiter.api.Test;
 
 import java.lang.reflect.Proxy;
@@ -15,6 +18,7 @@ import java.util.Map;
 import java.util.Random;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertSame;
@@ -117,6 +121,20 @@ class LootPoolTest {
     }
 
     @Test
+    void resolvesVanillaMusicDiscTagFromItems() {
+        MinecraftServer.init();
+        var input = CompoundBinaryTag.builder().putString("items", "#minecraft:creeper_drop_music_discs").build();
+        var transcoder = new RegistryTranscoder<>(Transcoder.NBT, MinecraftServer.process());
+        var entry = LootEntry.Tag.CODEC.decode(transcoder, input).orElseThrow();
+        var context = LootContext.from(VanillaInterface.defaults(), Map.of());
+        var items = entry.generate(context);
+
+        assertFalse(entry.expand());
+        assertFalse(items.isEmpty());
+        assertEquals(items.size(), items.stream().filter(item -> item.material().key().value().startsWith("music_disc_")).count());
+    }
+
+    @Test
     void expandedTagEntriesDoNotApplyTagFunctions() {
         MinecraftServer.init();
 
@@ -126,7 +144,7 @@ class LootPoolTest {
                 List.of(new LootFunction.SetCount(List.of(), new LootNumber.Constant(4.0), false)),
                 1L,
                 0L,
-                RegistryTag.direct(RegistryKey.of("minecraft:stone")),
+                HolderSet.direct(RegistryKey.of("minecraft:stone")),
                 true
         );
 

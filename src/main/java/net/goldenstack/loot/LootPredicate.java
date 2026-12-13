@@ -9,6 +9,7 @@ import net.goldenstack.loot.util.predicate.ItemPredicate;
 import net.goldenstack.loot.util.predicate.LocationPredicate;
 import net.kyori.adventure.key.Key;
 import net.kyori.adventure.nbt.BinaryTag;
+import net.minestom.server.MinecraftServer;
 import net.minestom.server.codec.Codec;
 import net.minestom.server.codec.StructCodec;
 import net.minestom.server.coordinate.Point;
@@ -150,8 +151,10 @@ public interface LootPredicate extends Predicate<@NotNull LootContext> {
         @Override
         public boolean test(@NotNull LootContext context) {
             Block block = context.get(LootContext.BLOCK_STATE);
+            Instance world = context.get(LootContext.WORLD);
+            var registries = world != null ? world.registries() : MinecraftServer.getRegistries();
 
-            return block != null && this.block.equals(block.key()) && (properties == null || properties.test(block));
+            return block != null && this.block.equals(block.key()) && (properties == null || properties.test(block, registries));
         }
 
         @Override

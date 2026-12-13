@@ -25,6 +25,7 @@ import net.minestom.server.entity.*;
 import net.minestom.server.entity.attribute.Attribute;
 import net.minestom.server.entity.attribute.AttributeModifier;
 import net.minestom.server.entity.attribute.AttributeOperation;
+import net.minestom.server.instance.Instance;
 import net.minestom.server.instance.block.Block;
 import net.minestom.server.item.ItemStack;
 import net.minestom.server.item.Material;
@@ -36,9 +37,10 @@ import net.minestom.server.network.player.ResolvableProfile;
 import net.minestom.server.potion.PotionEffect;
 import net.minestom.server.potion.PotionType;
 import net.minestom.server.registry.DynamicRegistry;
+import net.minestom.server.registry.Holder;
+import net.minestom.server.registry.HolderSet;
 import net.minestom.server.registry.Registries;
 import net.minestom.server.registry.RegistryKey;
-import net.minestom.server.registry.RegistryTag;
 import net.minestom.server.registry.RegistryTranscoder;
 import net.minestom.server.registry.TagKey;
 import net.minestom.server.utils.Either;
@@ -633,17 +635,17 @@ public interface LootFunction {
         }
     }
 
-    record EnchantRandomly(@NotNull List<LootPredicate> predicates, @Nullable RegistryTag<Enchantment> options,
+    record EnchantRandomly(@NotNull List<LootPredicate> predicates, @Nullable HolderSet<Enchantment> options,
                            boolean onlyCompatible, boolean includeAdditionalCostComponent) implements LootFunction {
         public EnchantRandomly(@NotNull List<LootPredicate> predicates,
-                               @Nullable RegistryTag<Enchantment> options,
+                               @Nullable HolderSet<Enchantment> options,
                                boolean onlyCompatible) {
             this(predicates, options, onlyCompatible, false);
         }
 
         public static final @NotNull StructCodec<EnchantRandomly> CODEC = StructCodec.struct(
                 "conditions", LootPredicate.CODEC.list().optional(List.of()), EnchantRandomly::predicates,
-                "options", RegistryTag.codec(Registries::enchantment).optional(), EnchantRandomly::options,
+                "options", HolderSet.codec(Registries::enchantment).optional(), EnchantRandomly::options,
                 "only_compatible", Codec.BOOLEAN.optional(true), EnchantRandomly::onlyCompatible,
                 "include_additional_cost_component", Codec.BOOLEAN.optional(false), EnchantRandomly::includeAdditionalCostComponent,
                 EnchantRandomly::new
@@ -658,10 +660,20 @@ public interface LootFunction {
             var enchantmentRegistry = MinecraftServer.getEnchantmentRegistry();
 
             var values = new ArrayList<RegistryKey<Enchantment>>();
-            (this.options == null ? enchantmentRegistry.keys() : this.options).forEach(values::add);
+            if (this.options == null) {
+                values.addAll(enchantmentRegistry.keys());
+            } else {
+                var holders = this.options.resolve(enchantmentRegistry);
+                if (holders == null) return input;
+                for (var holder : holders) {
+                    var key = holder.asKey();
+                    if (key != null) values.add(key);
+                }
+            }
 
             if (this.onlyCompatible && !input.material().equals(Material.BOOK)) {
-                values.removeIf(enchantment -> !enchantmentRegistry.get(enchantment).supportedItems().contains(input.material()));
+                values.removeIf(enchantment -> !enchantmentRegistry.get(enchantment).supportedItems()
+                        .contains(Material.staticRegistry(), input.material().registryKey()));
             }
 
             if (values.isEmpty()) {
@@ -689,17 +701,17 @@ public interface LootFunction {
     }
 
     record EnchantWithLevels(@NotNull List<LootPredicate> predicates, @NotNull LootNumber levels,
-                             @Nullable RegistryTag<Enchantment> options, boolean includeAdditionalCostComponent) implements LootFunction {
+                             @Nullable HolderSet<Enchantment> options, boolean includeAdditionalCostComponent) implements LootFunction {
         public EnchantWithLevels(@NotNull List<LootPredicate> predicates,
                                  @NotNull LootNumber levels,
-                                 @Nullable RegistryTag<Enchantment> options) {
+                                 @Nullable HolderSet<Enchantment> options) {
             this(predicates, levels, options, false);
         }
 
         public static final @NotNull StructCodec<EnchantWithLevels> CODEC = StructCodec.struct(
                 "conditions", LootPredicate.CODEC.list().optional(List.of()), EnchantWithLevels::predicates,
                 "levels", LootNumber.CODEC, EnchantWithLevels::levels,
-                "options", RegistryTag.codec(Registries::enchantment).optional(), EnchantWithLevels::options,
+                "options", HolderSet.codec(Registries::enchantment).optional(), EnchantWithLevels::options,
                 "include_additional_cost_component", Codec.BOOLEAN.optional(false), EnchantWithLevels::includeAdditionalCostComponent,
                 EnchantWithLevels::new
         );
@@ -1485,26 +1497,31 @@ public interface LootFunction {
         }
     }
 
-    record SetInstrument(@NotNull List<LootPredicate> predicates, @NotNull RegistryTag<Instrument> options) implements LootFunction {
+    record SetInstrument(@NotNull List<LootPredicate> predicates, @NotNull HolderSet<Instrument> options) implements LootFunction {
         public static final @NotNull StructCodec<SetInstrument> CODEC = StructCodec.struct(
                 "conditions", LootPredicate.CODEC.list().optional(List.of()), SetInstrument::predicates,
-                "options", RegistryTag.codec(Registries::instrument), SetInstrument::options,
+                "options", HolderSet.codec(Registries::instrument), SetInstrument::options,
                 SetInstrument::new
         );
 
         @Override
         public @NotNull ItemStack apply(@NotNull ItemStack input, @NotNull LootContext context) {
             if (!LootPredicate.all(predicates, context)) return input;
-            if (options.size() == 0) return input;
 
-            int count = context.require(LootContext.RANDOM).nextInt(options.size());
+            Instance world = context.get(LootContext.WORLD);
+            var registries = world != null ? world.registries() : MinecraftServer.getRegistries();
+            var holders = this.options.resolve(registries.instrument());
+            if (holders == null) return input;
 
-            var it = options.iterator();
-            for (int i = 0; i < count; i++) {
-                it.next();
+            var values = new ArrayList<Holder<Instrument>>();
+            for (var holder : holders) {
+                values.add(holder);
             }
 
-            return input.with(DataComponents.INSTRUMENT, it.next());
+            if (values.isEmpty()) return input;
+
+            var instrument = values.get(context.require(LootContext.RANDOM).nextInt(values.size()));
+            return input.with(DataComponents.INSTRUMENT, instrument);
         }
 
         @Override
@@ -1753,10 +1770,10 @@ public interface LootFunction {
         }
     }
 
-    record SetRandomPotion(@NotNull List<LootPredicate> predicates, @Nullable RegistryTag<PotionType> options) implements LootFunction {
+    record SetRandomPotion(@NotNull List<LootPredicate> predicates, @Nullable HolderSet<PotionType> options) implements LootFunction {
         public static final @NotNull StructCodec<SetRandomPotion> CODEC = StructCodec.struct(
                 "conditions", LootPredicate.CODEC.list().optional(List.of()), SetRandomPotion::predicates,
-                "options", RegistryTag.codec(Registries::potionType).optional(), SetRandomPotion::options,
+                "options", HolderSet.codec(Registries::potionType).optional(), SetRandomPotion::options,
                 SetRandomPotion::new
         );
 
@@ -1768,8 +1785,10 @@ public interface LootFunction {
             if (this.options == null) {
                 potions.addAll(PotionType.values());
             } else {
-                for (var key : this.options) {
-                    var potion = PotionType.fromKey(key.key());
+                var holders = this.options.resolve(PotionType.staticRegistry());
+                if (holders == null) return input;
+                for (var holder : holders) {
+                    var potion = holder.resolve(PotionType.staticRegistry());
                     if (potion != null) potions.add(potion);
                 }
             }

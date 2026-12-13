@@ -37,7 +37,7 @@ import net.minestom.server.item.component.PotionContents;
 import net.minestom.server.item.enchant.Enchantment;
 import net.minestom.server.potion.PotionType;
 import net.minestom.server.registry.RegistryKey;
-import net.minestom.server.registry.RegistryTag;
+import net.minestom.server.registry.HolderSet;
 import net.minestom.server.registry.RegistryTranscoder;
 import net.minestom.server.registry.TagKey;
 import org.junit.jupiter.api.Test;
@@ -312,7 +312,7 @@ class LootFunctionTest {
             }
 
             @Override
-            public ItemStack enchant(Random random, ItemStack item, int levels, RegistryTag<Enchantment> enchantments) {
+            public ItemStack enchant(Random random, ItemStack item, int levels, HolderSet<Enchantment> enchantments) {
                 return item;
             }
 
@@ -489,7 +489,7 @@ class LootFunctionTest {
             }
 
             @Override
-            public ItemStack enchant(Random random, ItemStack item, int levels, RegistryTag<Enchantment> enchantments) {
+            public ItemStack enchant(Random random, ItemStack item, int levels, HolderSet<Enchantment> enchantments) {
                 return item;
             }
 

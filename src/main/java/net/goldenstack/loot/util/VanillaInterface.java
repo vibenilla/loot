@@ -20,7 +20,7 @@ import net.minestom.server.instance.Instance;
 import net.minestom.server.item.ItemStack;
 import net.minestom.server.item.Material;
 import net.minestom.server.item.enchant.Enchantment;
-import net.minestom.server.registry.RegistryTag;
+import net.minestom.server.registry.HolderSet;
 import net.minestom.server.registry.TagKey;
 import net.minestom.server.tag.Tag;
 import org.jetbrains.annotations.NotNull;
@@ -51,7 +51,7 @@ public interface VanillaInterface {
             }
 
             @Override
-            public @NotNull ItemStack enchant(@NotNull Random random, @NotNull ItemStack item, int levels, @Nullable RegistryTag<Enchantment> enchantments) {
+            public @NotNull ItemStack enchant(@NotNull Random random, @NotNull ItemStack item, int levels, @Nullable HolderSet<Enchantment> enchantments) {
                 return item;
             }
 
@@ -301,7 +301,7 @@ public interface VanillaInterface {
         return items;
     }
 
-    @NotNull ItemStack enchant(@NotNull Random random, @NotNull ItemStack item, int levels, @Nullable RegistryTag<Enchantment> enchantments);
+    @NotNull ItemStack enchant(@NotNull Random random, @NotNull ItemStack item, int levels, @Nullable HolderSet<Enchantment> enchantments);
 
     @Nullable ItemStack smelt(@NotNull ItemStack input);
 

@@ -12,8 +12,8 @@ import net.minestom.server.coordinate.Vec;
 import net.minestom.server.instance.Instance;
 import net.minestom.server.instance.block.Block;
 import net.minestom.server.instance.block.predicate.BlockPredicate;
+import net.minestom.server.registry.HolderSet;
 import net.minestom.server.registry.Registries;
-import net.minestom.server.registry.RegistryTag;
 import net.minestom.server.world.biome.Biome;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
@@ -39,7 +39,7 @@ public interface LocationPredicate {
     }
 
     record Properties(@Nullable Position position,
-                      @Nullable RegistryTag<Biome> biomes,
+                      @Nullable HolderSet<Biome> biomes,
                       @Nullable List<Key> structures,
                       @Nullable Key dimension,
                       @Nullable Boolean smokey,
@@ -49,7 +49,7 @@ public interface LocationPredicate {
                       @Nullable Boolean canSeeSky) implements LocationPredicate {
         public static final @NotNull StructCodec<Properties> CODEC = StructCodec.struct(
                 "position", Position.CODEC.optional(), Properties::position,
-                "biomes", RegistryTag.codec(Registries::biome).optional(), Properties::biomes,
+                "biomes", HolderSet.codec(Registries::biome).optional(), Properties::biomes,
                 "structures", Codec.KEY.listOrSingle().optional(), Properties::structures,
                 "dimension", Codec.KEY.optional(), Properties::dimension,
                 "smokey", Codec.BOOLEAN.optional(), Properties::smokey,
@@ -92,7 +92,7 @@ public interface LocationPredicate {
             }
 
             var block = this.block == null ? null : instance.getBlock(point);
-            if (this.biomes != null && !this.biomes.contains(instance.getBiome(point.blockX(), point.blockY(), point.blockZ()))) {
+            if (this.biomes != null && !this.biomes.contains(instance.registries().biome(), instance.getBiome(point.blockX(), point.blockY(), point.blockZ()))) {
 
                 return false;
             }
@@ -128,7 +128,7 @@ public interface LocationPredicate {
                 }
             }
 
-            if (this.block != null && !this.block.test(block)) {
+            if (this.block != null && !this.block.test(block, instance.registries())) {
 
                 return false;
             }
